@@ -1,0 +1,402 @@
+﻿<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CRUD Produtos</title>
+    <style>
+        :root {
+            --gap: 12px;
+            --radius: 14px;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+            margin: 0;
+            background: #0b1020;
+            color: #f5f7ff;
+        }
+
+        header {
+            padding: 24px;
+            text-align: center;
+            background: #121735;
+            position: sticky;
+            top: 0;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        main {
+            max-width: 980px;
+            margin: 24px auto;
+            padding: 0 16px;
+        }
+
+        .card {
+            background: #151b3b;
+            border-radius: var(--radius);
+            padding: 16px;
+            box-shadow: 0 6px 24px rgba(0,0,0,.25);
+        }
+
+        .grid {
+            display: grid;
+            gap: var(--gap);
+        }
+
+        .two {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        label {
+            font-size: 12px;
+            opacity: .85;
+        }
+
+        input, textarea, button {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #2a3160;
+            background: #0f1430;
+            color: #e9edff;
+        }
+
+        textarea {
+            min-height: 70px;
+            resize: vertical;
+        }
+
+        button {
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+            button.primary {
+                background: #2b6dff;
+                border-color: #2b6dff;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border-bottom: 1px solid #273069;
+            padding: 10px;
+            text-align: left;
+        }
+
+        tr:hover {
+            background: #10163a;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .small {
+            font-size: 12px;
+            opacity: .75;
+        }
+
+        /* Login modal */
+        #loginModal {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,.6);
+        }
+
+        #loginBox {
+            width: 360px;
+            background: #151b3b;
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 6px 24px rgba(0,0,0,.4);
+        }
+
+        #topbar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+            margin: 16px 0;
+        }
+
+        a.link {
+            color: #9bb5ff;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>CRUD de Produtos (SQL Server + ASP.NET Core + EF Core)</h1>
+        <div id="topbar">
+            <div>Usuário: <span id="who">(não autenticado)</span></div>
+            <div>
+                <a class="link" href="/resumo.html">Resumo de lançamentos (hoje)</a>
+                <button id="loginBtn">Entrar</button>
+                <button id="logoutBtn" style="display:none">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="grid" style="gap:24px">
+        <section class="card">
+            <h2>Novo / Editar Produto</h2>
+            <div class="grid two">
+                <div>
+                    <label>Id</label>
+                    <input type="number" id="productId" placeholder="em branco para novo" />
+                </div>
+                <div>
+                    <label>Nome</label>
+                    <input type="text" id="name" required />
+                </div>
+                <div>
+                    <label>Preço</label>
+                    <input type="number" id="price" step="0.01" min="0" />
+                </div>
+                <div>
+                    <label>Estoque</label>
+                    <input type="number" id="stock" min="0" />
+                </div>
+                <div style="grid-column:1/-1">
+                    <label>Descrição</label>
+                    <textarea id="description"></textarea>
+                </div>
+            </div>
+            <div style="display:flex; gap:12px; margin-top:12px">
+                <button class="primary" id="saveBtn">Salvar</button>
+                <button id="clearBtn">Limpar</button>
+                <span class="small" id="status"></span>
+            </div>
+        </section>
+
+        <section class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+                <h2>Produtos</h2>
+                <button id="reloadBtn">Recarregar</button>
+            </div>
+            <table>
+                <thead><tr><th>ID</th><th>Nome</th><th>Preço</th><th>Estoque</th><th>Ações</th></tr></thead>
+                <tbody id="tbody"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <!-- Login modal -->
+    <div id="loginModal">
+        <div id="loginBox">
+            <h3>Entrar</h3>
+            <div class="grid">
+                <div>
+                    <label>Usuário</label>
+                    <input id="u" />
+                </div>
+                <div>
+                    <label>Senha</label>
+                    <input id="p" type="password" />
+                </div>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:12px">
+                <button class="primary" id="doLogin">Login</button>
+                <button id="cancelLogin">Cancelar</button>
+                <span id="loginStatus" class="small"></span>
+            </div>
+            <p class="small">Dica (demo): admin/admin123, astor/123456, user/user123</p>
+        </div>
+    </div>
+
+    <!-- SCRIPT: garante que o botão Entrar funcione e toda a página opere -->
+    <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const $ = (s) => document.querySelector(s);
+    const api = "/api/products";
+    const authApi = "/api/auth/login";
+
+    const el = {
+      loginBtn: $("#loginBtn"),
+      logoutBtn: $("#logoutBtn"),
+      loginModal: $("#loginModal"),
+      loginBox: $("#loginBox"),
+      doLogin: $("#doLogin"),
+      cancelLogin: $("#cancelLogin"),
+      u: $("#u"), p: $("#p"),
+      who: $("#who"),
+      tbody: $("#tbody"),
+      statusEl: $("#status"),
+      saveBtn: $("#saveBtn"),
+      clearBtn: $("#clearBtn"),
+      reloadBtn: $("#reloadBtn"),
+      productId: $("#productId"),
+      name: $("#name"),
+      price: $("#price"),
+      stock: $("#stock"),
+      description: $("#description")
+    };
+
+    function token(){ return localStorage.getItem('token') || ''; }
+    function username(){ return localStorage.getItem('username') || ''; }
+    function setAuthUi(){
+      const t = token();
+      if (el.who) el.who.textContent = t ? username() : "(não autenticado)";
+      if (el.loginBtn) el.loginBtn.style.display = t ? 'none' : 'inline-block';
+      if (el.logoutBtn) el.logoutBtn.style.display = t ? 'inline-block' : 'none';
+    }
+    function showLogin(show){ if (el.loginModal) el.loginModal.style.display = show ? 'flex' : 'none'; }
+    function setStatus(msg){ if (el.statusEl) el.statusEl.textContent = msg || ""; }
+    function toMoney(v){ return Number(v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'}); }
+    function fillForm(p){
+      if (el.productId) el.productId.value = p?.id ?? "";
+      if (el.name) el.name.value = p?.name ?? "";
+      if (el.price) el.price.value = p?.price ?? "";
+      if (el.stock) el.stock.value = p?.stock ?? "";
+      if (el.description) el.description.value = p?.description ?? "";
+    }
+    function clearForm(){ fillForm({}); setStatus(""); }
+
+    async function fetchJSON(url, options) {
+      const headers = { 'Content-Type': 'application/json' };
+      const t = token();
+      if (t) headers['Authorization'] = 'Bearer ' + t;
+      const res = await fetch(url, { headers, ...options });
+      if (!res.ok) {
+        const txt = await res.text().catch(()=> "");
+        throw new Error(txt || ('HTTP ' + res.status));
+      }
+      return res.status !== 204 ? res.json() : null;
+    }
+
+    async function ensureAuth(){
+      if (token()) return true;
+      showLogin(true);
+      throw new Error("Faça login para continuar.");
+    }
+
+    async function load(){
+      try{
+        await ensureAuth();
+        const data = await fetchJSON(api);
+        if (el.tbody) {
+          el.tbody.innerHTML = (data || []).map(p => `
+            <tr>
+              <td>${p.id}</td>
+              <td>${p.name}</td>
+              <td>${toMoney(p.price)}</td>
+              <td>${p.stock}</td>
+              <td class="actions">
+                <button data-id="${p.id}" data-action="edit">Editar</button>
+                <button data-id="${p.id}" data-action="del">Excluir</button>
+              </td>
+            </tr>
+          `).join("");
+        }
+      } catch(err){
+        console.error(err);
+        setStatus("Erro ao carregar: " + err.message);
+      }
+    }
+
+    if (el.tbody) {
+      el.tbody.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button');
+        if(!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+
+        if (action === 'edit') {
+          try {
+            const p = await fetchJSON(`${api}/${id}`);
+            fillForm(p);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } catch(err){ setStatus('Erro: ' + err.message); }
+        }
+        if (action === 'del') {
+          if (confirm('Excluir produto?')) {
+            try { await fetchJSON(`${api}/${id}`, { method:'DELETE' }); setStatus('Excluído.'); load(); }
+            catch(err){ setStatus('Erro ao excluir: ' + err.message); }
+          }
+        }
+      });
+    }
+
+    if (el.reloadBtn) el.reloadBtn.addEventListener('click', load);
+    if (el.clearBtn) el.clearBtn.addEventListener('click', clearForm);
+
+    if (el.saveBtn) el.saveBtn.addEventListener('click', async ()=>{
+      const p = {
+        id: Number(el.productId?.value || 0),
+        name: (el.name?.value || "").trim(),
+        price: Number(el.price?.value || 0),
+        stock: Number(el.stock?.value || 0),
+        description: (el.description?.value || "").trim()
+      };
+      try{
+        await ensureAuth();
+        if(!p.name){ setStatus('Informe o nome.'); return; }
+        if(p.id > 0){
+          await fetchJSON(`${api}/${p.id}`, { method:'PUT', body: JSON.stringify(p) });
+          setStatus('Atualizado.');
+        } else {
+          const created = await fetchJSON(api, { method:'POST', body: JSON.stringify(p) });
+          setStatus(`Criado (id ${created.id}).`);
+        }
+        clearForm();
+        load();
+      }catch(err){ setStatus('Erro ao salvar: ' + err.message); }
+    });
+
+    // LOGIN HANDLERS
+    if (el.loginBtn) el.loginBtn.addEventListener('click', () => showLogin(true));
+    if (el.cancelLogin) el.cancelLogin.addEventListener('click', () => showLogin(false));
+    if (el.logoutBtn) el.logoutBtn.addEventListener('click', () => {
+      localStorage.clear();
+      setAuthUi();
+      if (el.tbody) el.tbody.innerHTML = '';
+      setStatus('Você saiu.');
+      showLogin(false);
+    });
+
+    if (el.doLogin) el.doLogin.addEventListener('click', async () => {
+      try{
+        const u = (el.u?.value || "").trim();
+        const p = (el.p?.value || "").trim();
+        if (!u || !p) { setStatus("Informe usuário e senha."); return; }
+        const res = await fetchJSON(authApi, { method:'POST', body: JSON.stringify({ username: u, password: p }) });
+        localStorage.setItem('token', res.token);
+        localStorage.setItem('username', res.username);
+        setAuthUi();
+        showLogin(false);
+        setStatus('Login ok!');
+        load();
+      }catch(err){
+        console.error(err);
+        setStatus('Falha no login: ' + err.message);
+      }
+    });
+
+    // Inicialização
+    setAuthUi();
+    load();
+
+    // Fechar modal clicando fora da caixa
+    if (el.loginModal && el.loginBox) {
+      el.loginModal.addEventListener('click', (e) => {
+        if (e.target === el.loginModal) showLogin(false);
+      });
+    }
+  });
+    </script>
+</body>
+</html>

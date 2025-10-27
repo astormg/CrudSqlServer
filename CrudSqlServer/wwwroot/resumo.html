@@ -1,0 +1,111 @@
+﻿<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Resumo de Lançamentos (Hoje)</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+            margin: 0;
+            background: #0b1020;
+            color: #f5f7ff;
+        }
+
+        header {
+            padding: 24px;
+            text-align: center;
+            background: #121735;
+        }
+
+        main {
+            max-width: 980px;
+            margin: 24px auto;
+            padding: 0 16px;
+        }
+
+        .card {
+            background: #151b3b;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 6px 24px rgba(0,0,0,.25);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border-bottom: 1px solid #273069;
+            padding: 10px;
+            text-align: left;
+        }
+
+        tr:hover {
+            background: #10163a;
+        }
+
+        .small {
+            font-size: 12px;
+            opacity: .75;
+        }
+
+        a {
+            color: #9bb5ff;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Resumo de Lançamentos (Hoje)</h1>
+        <p><a href="/">← Voltar ao CRUD</a></p>
+    </header>
+    <main class="card">
+        <div id="meta" class="small"></div>
+        <h3>Totais por usuário</h3>
+        <div id="byUser"></div>
+        <h3>Eventos</h3>
+        <table>
+            <thead><tr><th>Horário (UTC)</th><th>Usuário</th><th>Ação</th><th>Produto</th><th>Detalhes</th></tr></thead>
+            <tbody id="tbody"></tbody>
+        </table>
+    </main>
+
+    <script>
+    const $ = (s) => document.querySelector(s);
+    function token(){ return localStorage.getItem('token') || ''; }
+
+    async function fetchJSON(url, options) {
+      const headers = { 'Content-Type': 'application/json' };
+      const t = token();
+      if(!t) { alert('Faça login na página principal.'); window.location = '/'; return; }
+      headers['Authorization'] = 'Bearer ' + t;
+      const res = await fetch(url, { headers, ...options });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function fmt(dt){ const d = new Date(dt); return d.toISOString().substring(11,19); }
+
+    async function load(){
+      try{
+        const data = await fetchJSON('/api/audit/todaySummary');
+        $("#meta").textContent = `Período: ${new Date(data.start).toLocaleString()} — ${new Date(data.end).toLocaleString()} | Total de eventos: ${data.total}`;
+        const bu = data.byUser.map(x => `<div><strong>${x.user}</strong>: ${x.total} ( ${Object.entries(x.actions).map(([k,v])=>k+': '+v).join(', ')} )</div>`).join('');
+        $("#byUser").innerHTML = bu || '<div class="small">Sem eventos hoje.</div>';
+        $("#tbody").innerHTML = data.items.map(a => `
+          <tr>
+            <td>${fmt(a.timestamp)}</td>
+            <td>${a.userName}</td>
+            <td>${a.action}</td>
+            <td>${a.productId ?? ''}</td>
+            <td>${a.details ?? ''}</td>
+          </tr>`).join('');
+      }catch(err){ alert('Erro: ' + err.message); }
+    }
+
+    load();
+    </script>
+</body>
+</html>
